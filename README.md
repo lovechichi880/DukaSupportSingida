@@ -28,3 +28,20 @@ kuona bidhaa na stock, na kurekodi mauzo.
 APK ya debug hutengenezwa kwenye:
 
 `app/build/outputs/apk/debug/app-debug.apk`
+
+## Documentation
+
+- [Feature overview](docs/FEATURES.md)
+- [SQLite database design](docs/DATABASE.md)
+- [Contribution guide](CONTRIBUTING.md)
+- [Changelog](CHANGELOG.md)
+
+## Validation
+
+Before submitting changes, run:
+
+```powershell
+.\gradlew.bat :app:compileDebugKotlin
+.\gradlew.bat :app:lintDebug
+.\gradlew.bat :app:assembleDebug
+```
