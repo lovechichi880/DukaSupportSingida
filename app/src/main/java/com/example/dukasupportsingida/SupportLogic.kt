@@ -50,11 +50,11 @@ internal fun immediateReply(message: String, products: List<Product>): String {
                     "Ndiyo, ${product.name} ipo. Stock iliyopo ni ${product.stock}."
                 }
             asksPrice ->
-                "Bei ya ${product.name} ni TSh ${formatTsh(product.price)}. Stock iliyopo ni ${product.stock}."
+                "Bei ya ${product.name} ni TSh ${formatTsh(product.price)} kwa ${product.unit}. Stock iliyopo ni ${product.stock}."
             quantity != null ->
                 "Ndiyo, ${product.name} ipo kwa kiasi cha ${formatQuantity(quantity)}. Bei ni TSh ${formatTsh(product.price)} kwa kipande."
             else ->
-                "Ndiyo, ${product.name} ipo. Bei ni TSh ${formatTsh(product.price)}. Stock iliyopo ni ${product.stock}."
+                "Ndiyo, ${product.name} ipo. Bei ni TSh ${formatTsh(product.price)} kwa ${product.unit}. Stock iliyopo ni ${product.stock}."
         }
     }
 
@@ -117,9 +117,36 @@ private fun deliveryReply(question: String): String? {
 }
 
 private fun findProduct(question: String, products: List<Product>): Product? {
-    return findProducts(question, products)
-        .maxByOrNull { normalizeText(it.name).length }
+    val matches = findProducts(question, products)
+    val requestedUnit = listOf(
+        "kilo", "kg", "kl", "lita", "litre", "moja", "kipande", "piece",
+        "trei", "tray", "creti", "cret", "crate", "mfuko", "unga"
+    ).firstOrNull { it in question }
+    if (requestedUnit != null) {
+        val unitMatch = matches.firstOrNull {
+            unitAliases(it.unit).contains(requestedUnit)
+        }
+        if (unitMatch != null) return unitMatch
+    }
+    return matches.firstOrNull { it.unit == "moja" }
+        ?: matches.firstOrNull { it.unit == "mfuko" }
+        ?: matches.firstOrNull { it.unit == "kilo" }
+        ?: matches.firstOrNull { it.unit == "lita" }
+        ?: matches.firstOrNull { it.unit == "kipande" }
+        ?: matches.maxByOrNull { normalizeText(it.name).length }
 }
+
+private fun unitAliases(unit: String): Set<String> =
+    when (unit) {
+        "kilo" -> setOf("kilo", "kg", "kl")
+        "lita" -> setOf("lita", "litre")
+        "moja" -> setOf("moja")
+        "kipande" -> setOf("kipande", "piece")
+        "trei" -> setOf("trei", "tray")
+        "creti" -> setOf("creti", "cret", "crate")
+        "mfuko" -> setOf("mfuko", "unga")
+        else -> setOf(unit)
+    }
 
 private fun findProducts(question: String, products: List<Product>): List<Product> {
     val normalizedQuestion = normalizeText(question)

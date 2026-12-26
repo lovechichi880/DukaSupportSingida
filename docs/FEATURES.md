@@ -18,6 +18,7 @@
 
 - Product name, price, and stock
 - Default shop products with prices and stock
+- Product units for kilograms, litres, pieces, trays, crates, and packets
 - Sales records with customer name, date, quantity, and total
 - Transaction-safe stock updates
 - Legacy SharedPreferences migration to SQLite

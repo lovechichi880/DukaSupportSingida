@@ -172,9 +172,9 @@ internal fun ProductsScreen(
     if (showAddProduct) {
         AddProductDialog(
             onDismiss = { showAddProduct = false },
-            onAdd = { name, price, stock ->
+            onAdd = { name, price, stock, unit ->
                 try {
-                    products.add(database.addProduct(name, price, stock))
+                    products.add(database.addProduct(name, price, stock, unit))
                     showAddProduct = false
                     databaseError = null
                 } catch (exception: SQLiteException) {
@@ -233,7 +233,12 @@ private fun ProductCard(product: Product, onSell: () -> Unit) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(product.name, color = Ink, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                Text("TSh ${formatTsh(product.price)}", color = Forest, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                Text(
+                    "TSh ${formatTsh(product.price)} / ${product.unit}",
+                    color = Forest,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
             }
             Text(
                 "Stock: ${product.stock}",
@@ -287,11 +292,12 @@ private fun EmptyInventoryMessage(message: String, modifier: Modifier = Modifier
 @Composable
 private fun AddProductDialog(
     onDismiss: () -> Unit,
-    onAdd: (String, Double, Int) -> Unit
+    onAdd: (String, Double, Int, String) -> Unit
 ) {
     var name by remember { mutableStateOf("") }
     var price by remember { mutableStateOf("") }
     var stock by remember { mutableStateOf("") }
+    var unit by remember { mutableStateOf("kilo") }
     var error by remember { mutableStateOf<String?>(null) }
 
     AlertDialog(
@@ -312,6 +318,11 @@ private fun AddProductDialog(
                     placeholder = "Stock",
                     keyboardType = KeyboardType.Number
                 )
+                InventoryField(
+                    value = unit,
+                    onValueChange = { unit = it },
+                    placeholder = "Kipimo (kilo, lita, kipande, trei, creti)"
+                )
                 error?.let {
                     Text(it, color = Color(0xFFB44737), fontSize = 12.sp)
                 }
@@ -322,11 +333,13 @@ private fun AddProductDialog(
                 val cleanName = name.trim()
                 val cleanPrice = price.replace(',', '.').toDoubleOrNull()
                 val cleanStock = stock.toIntOrNull()
+                val cleanUnit = unit.trim().lowercase(Locale.ROOT)
                 when {
                     cleanName.isEmpty() -> error = "Jina la product linahitajika."
                     cleanPrice == null || cleanPrice <= 0 -> error = "Weka bei sahihi."
                     cleanStock == null || cleanStock < 0 -> error = "Weka stock sahihi."
-                    else -> onAdd(cleanName, cleanPrice, cleanStock)
+                    cleanUnit.isEmpty() -> error = "Kipimo kinahitajika."
+                    else -> onAdd(cleanName, cleanPrice, cleanStock, cleanUnit)
                 }
             }) {
                 Text("Hifadhi", color = Forest)
@@ -354,11 +367,12 @@ private fun SellProductDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(product.name, color = Forest, fontWeight = FontWeight.Bold)
+                Text("Bei: TSh ${formatTsh(product.price)} kwa ${product.unit}", color = Muted, fontSize = 12.sp)
                 Text("Stock iliyopo: ${product.stock}", color = Muted, fontSize = 12.sp)
                 InventoryField(
                     value = quantity,
                     onValueChange = { quantity = it },
-                    placeholder = "Idadi uliouza",
+                    placeholder = "Idadi ya ${product.unit} uliouza",
                     keyboardType = KeyboardType.Number
                 )
                 InventoryField(
