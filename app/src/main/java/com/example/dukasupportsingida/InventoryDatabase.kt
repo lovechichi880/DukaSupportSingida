@@ -8,6 +8,7 @@ import android.database.sqlite.SQLiteOpenHelper
 import androidx.core.content.edit
 import androidx.core.database.sqlite.transaction
 import org.json.JSONArray
+import java.util.Locale
 
 internal data class Product(
     val id: Long,
@@ -34,6 +35,21 @@ internal class InventoryDatabase(context: Context) :
         private const val DATABASE_VERSION = 1
         private const val TABLE_PRODUCTS = "products"
         private const val TABLE_SALES = "sales"
+
+        internal val defaultProducts = listOf(
+            Product(0, "Unga wa mahindi", 2_500.0, 100),
+            Product(0, "Mchele", 3_000.0, 100),
+            Product(0, "Mafuta ya kupikia", 4_500.0, 100),
+            Product(0, "Mayai", 450.0, 100),
+            Product(0, "Sukari", 2_500.0, 100),
+            Product(0, "Chumvi", 1_000.0, 100),
+            Product(0, "Sabuni ya kufulia", 2_500.0, 100),
+            Product(0, "Chai", 2_500.0, 100),
+            Product(0, "Dawa ya meno", 3_000.0, 100),
+            Product(0, "Deterjenti", 3_000.0, 100),
+            Product(0, "Maziwa", 2_000.0, 100),
+            Product(0, "Biskuti", 1_500.0, 100)
+        )
     }
 
     override fun onConfigure(db: SQLiteDatabase) {
@@ -142,6 +158,16 @@ internal class InventoryDatabase(context: Context) :
             }
         }
         return products
+    }
+
+    fun ensureDefaultProducts() {
+        val existingNames = getProducts()
+            .mapTo(mutableSetOf()) { normalizeProductName(it.name) }
+        defaultProducts.forEach { product ->
+            if (normalizeProductName(product.name) !in existingNames) {
+                addProduct(product.name, product.price, product.stock)
+            }
+        }
     }
 
     fun getSales(): List<Sale> {
@@ -286,4 +312,9 @@ internal class InventoryDatabase(context: Context) :
             )
         }
     }
+
+    private fun normalizeProductName(name: String): String =
+        name.lowercase(Locale.ROOT)
+            .replace(Regex("[^a-z0-9]+"), " ")
+            .trim()
 }

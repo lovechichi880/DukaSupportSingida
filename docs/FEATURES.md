@@ -17,6 +17,9 @@
 ## Inventory
 
 - Product name, price, and stock
+- Default shop products with prices and stock
 - Sales records with customer name, date, quantity, and total
 - Transaction-safe stock updates
 - Legacy SharedPreferences migration to SQLite
+- Chat calculations for one or multiple products
+- Quantity parsing for digits and Swahili number words
