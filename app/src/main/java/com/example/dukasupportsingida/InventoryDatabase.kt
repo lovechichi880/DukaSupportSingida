@@ -14,7 +14,8 @@ internal data class Product(
     val id: Long,
     val name: String,
     val price: Double,
-    val stock: Int
+    val stock: Int,
+    val unit: String = "moja"
 )
 
 internal data class Sale(
@@ -32,23 +33,29 @@ internal class InventoryDatabase(context: Context) :
 
     companion object {
         private const val DATABASE_NAME = "duka_support.db"
-        private const val DATABASE_VERSION = 1
+        private const val DATABASE_VERSION = 2
         private const val TABLE_PRODUCTS = "products"
         private const val TABLE_SALES = "sales"
 
         internal val defaultProducts = listOf(
-            Product(0, "Unga wa mahindi", 2_500.0, 100),
-            Product(0, "Mchele", 3_000.0, 100),
-            Product(0, "Mafuta ya kupikia", 4_500.0, 100),
-            Product(0, "Mayai", 450.0, 100),
-            Product(0, "Sukari", 2_500.0, 100),
-            Product(0, "Chumvi", 1_000.0, 100),
-            Product(0, "Sabuni ya kufulia", 2_500.0, 100),
-            Product(0, "Chai", 2_500.0, 100),
-            Product(0, "Dawa ya meno", 3_000.0, 100),
-            Product(0, "Deterjenti", 3_000.0, 100),
-            Product(0, "Maziwa", 2_000.0, 100),
-            Product(0, "Biskuti", 1_500.0, 100)
+            Product(0, "Unga wa mahindi", 2_500.0, 100, "kilo"),
+            Product(0, "Mchele", 3_000.0, 100, "kilo"),
+            Product(0, "Mafuta ya kupikia", 4_500.0, 100, "lita"),
+            Product(0, "Mayai", 450.0, 100, "moja"),
+            Product(0, "Mayai", 5_400.0, 100, "trei"),
+            Product(0, "Sukari", 2_500.0, 100, "kilo"),
+            Product(0, "Chumvi", 1_000.0, 100, "kilo"),
+            Product(0, "Sabuni ya kufulia", 2_500.0, 100, "mfuko"),
+            Product(0, "Sabuni ya kipande", 1_000.0, 100, "kipande"),
+            Product(0, "Chai", 2_500.0, 100, "mfuko"),
+            Product(0, "Dawa ya meno", 3_000.0, 100, "kipande"),
+            Product(0, "Deterjenti", 3_000.0, 100, "mfuko"),
+            Product(0, "Maziwa", 2_000.0, 100, "lita"),
+            Product(0, "Biskuti", 1_500.0, 100, "kipande"),
+            Product(0, "Unga wa ngano", 2_500.0, 100, "kilo"),
+            Product(0, "Maharage", 3_000.0, 100, "kilo"),
+            Product(0, "Soda", 1_000.0, 100, "moja"),
+            Product(0, "Soda", 24_000.0, 100, "creti")
         )
     }
 
@@ -63,7 +70,8 @@ internal class InventoryDatabase(context: Context) :
                 id INTEGER PRIMARY KEY,
                 name TEXT NOT NULL,
                 price REAL NOT NULL,
-                stock INTEGER NOT NULL CHECK(stock >= 0)
+                stock INTEGER NOT NULL CHECK(stock >= 0),
+                unit TEXT NOT NOT NULL DEFAULT 'kipande'
             )
             """.trimIndent()
         )
@@ -85,6 +93,12 @@ internal class InventoryDatabase(context: Context) :
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        if (oldVersion < 2) {
+            db.execSQL("ALTER TABLE $TABLE_PRODUCTS ADD COLUMN unit TEXT NOT NULL DEFAULT 'kipande'")
+        }
+    }
+
+    private fun recreateTables(db: SQLiteDatabase) {
         db.execSQL("DROP TABLE IF EXISTS $TABLE_SALES")
         db.execSQL("DROP TABLE IF EXISTS $TABLE_PRODUCTS")
         onCreate(db)
@@ -109,6 +123,7 @@ internal class InventoryDatabase(context: Context) :
                             put("name", product.name)
                             put("price", product.price)
                             put("stock", product.stock)
+                            put("unit", product.unit)
                         }
                     )
                 }
@@ -139,7 +154,7 @@ internal class InventoryDatabase(context: Context) :
         val products = mutableListOf<Product>()
         readableDatabase.query(
             TABLE_PRODUCTS,
-            arrayOf("id", "name", "price", "stock"),
+            arrayOf("id", "name", "price", "stock", "unit"),
             null,
             null,
             null,
@@ -152,7 +167,8 @@ internal class InventoryDatabase(context: Context) :
                         id = cursor.getLong(cursor.getColumnIndexOrThrow("id")),
                         name = cursor.getString(cursor.getColumnIndexOrThrow("name")),
                         price = cursor.getDouble(cursor.getColumnIndexOrThrow("price")),
-                        stock = cursor.getInt(cursor.getColumnIndexOrThrow("stock"))
+                        stock = cursor.getInt(cursor.getColumnIndexOrThrow("stock")),
+                        unit = cursor.getString(cursor.getColumnIndexOrThrow("unit"))
                     )
                 )
             }
@@ -161,11 +177,25 @@ internal class InventoryDatabase(context: Context) :
     }
 
     fun ensureDefaultProducts() {
-        val existingNames = getProducts()
-            .mapTo(mutableSetOf()) { normalizeProductName(it.name) }
+        val existingProducts = getProducts()
+        val existingKeys = existingProducts
+            .mapTo(mutableSetOf()) { productKey(it.name, it.unit) }
         defaultProducts.forEach { product ->
-            if (normalizeProductName(product.name) !in existingNames) {
-                addProduct(product.name, product.price, product.stock)
+            val key = productKey(product.name, product.unit)
+            if (key !in existingKeys) {
+                val firstVariant = defaultProducts.firstOrNull {
+                    normalizeProductName(it.name) == normalizeProductName(product.name)
+                }
+                val existingSameName = existingProducts.firstOrNull {
+                    normalizeProductName(it.name) == normalizeProductName(product.name)
+                }
+                if (existingSameName != null && product == firstVariant) {
+                    updateProductDefinition(existingSameName.id, product)
+                    existingKeys += key
+                } else {
+                    addProduct(product.name, product.price, product.stock, product.unit)
+                    existingKeys += key
+                }
             }
         }
     }
@@ -198,7 +228,7 @@ internal class InventoryDatabase(context: Context) :
         return sales
     }
 
-    fun addProduct(name: String, price: Double, stock: Int): Product {
+    fun addProduct(name: String, price: Double, stock: Int, unit: String = "kipande"): Product {
         val id = writableDatabase.insertOrThrow(
             TABLE_PRODUCTS,
             null,
@@ -206,9 +236,10 @@ internal class InventoryDatabase(context: Context) :
                 put("name", name)
                 put("price", price)
                 put("stock", stock)
+                put("unit", unit)
             }
         )
-        return Product(id, name, price, stock)
+        return Product(id, name, price, stock, unit)
     }
 
     fun recordSale(
@@ -317,4 +348,20 @@ internal class InventoryDatabase(context: Context) :
         name.lowercase(Locale.ROOT)
             .replace(Regex("[^a-z0-9]+"), " ")
             .trim()
+
+    private fun productKey(name: String, unit: String): String =
+        "${normalizeProductName(name)}|${unit.lowercase(Locale.ROOT)}"
+
+    private fun updateProductDefinition(id: Long, product: Product) {
+        writableDatabase.update(
+            TABLE_PRODUCTS,
+            ContentValues().apply {
+                put("name", product.name)
+                put("price", product.price)
+                put("unit", product.unit)
+            },
+            "id = ?",
+            arrayOf(id.toString())
+        )
+    }
 }
