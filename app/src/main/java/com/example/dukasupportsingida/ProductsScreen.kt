@@ -18,6 +18,7 @@ import androidx.compose.ui.text.font.*
 import androidx.compose.ui.text.input.*
 import androidx.compose.ui.text.style.*
 import androidx.compose.ui.unit.*
+import java.util.Locale
 
 @Composable
 internal fun ProductsScreen(
